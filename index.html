@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion Call-Stack Simulator · Topic 18</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0e0b24;--panel:#171340;--line:#2d2873;--tx:#ecebff;--mu:#9b97cc;--vi:#8b6cff;--cy:#35e0c9;--pk:#ff5d8f;--am:#ffc24b;--gr:#5be38a;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--tx);font:400 1.05rem/1.6 'Bricolage Grotesque',system-ui,sans-serif}
+code,pre,.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+nav{position:sticky;top:0;z-index:9;display:flex;gap:22px;align-items:center;padding:12px 5vw;background:#0e0b24e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:.95rem}
+nav b{margin-right:auto;font-weight:800}nav a{color:var(--mu);text-decoration:none}nav a:hover{color:var(--cy)}
+section{padding:90px 5vw;max-width:1200px;margin:auto}
+h2{font-size:clamp(2rem,4.5vw,3.2rem);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin-bottom:14px}
+.lead{color:var(--mu);max-width:60ch;margin-bottom:36px}
+#hero{position:relative;min-height:92vh;display:flex;align-items:center;max-width:none;overflow:hidden}
+#tree{position:absolute;inset:0;width:100%;height:100%}
+.hc{position:relative;z-index:2;max-width:560px;pointer-events:none}
+.hc *{pointer-events:auto}
+.tag{display:inline-block;padding:5px 14px;border:1px solid var(--vi);border-radius:99px;color:var(--cy);font-size:.9rem;margin-bottom:22px}
+h1{font-size:clamp(3.4rem,10vw,7.5rem);font-weight:800;line-height:.9;letter-spacing:-.045em;font-stretch:75%}
+.joke{margin:26px 0;color:var(--mu)}.joke code{color:var(--am);font-size:.9rem}
+.btn{display:inline-block;background:var(--vi);color:#fff;border:0;padding:12px 24px;border-radius:10px;font:600 1rem inherit;font-family:inherit;cursor:pointer;text-decoration:none;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-2px);background:#a38aff}.btn.g{background:transparent;border:1px solid var(--line);color:var(--tx)}.btn.g:hover{border-color:var(--cy)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0}
+.rules div{padding:6px 28px 6px 20px;border-left:4px solid}
+.rules h3{font-size:1.4rem;margin-bottom:6px}.rules p{color:var(--mu);font-size:.98rem}
+.sim{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.chip{background:#221d5c;color:var(--tx);border:1px solid var(--line);border-radius:99px;padding:7px 16px;cursor:pointer;font:inherit;font-size:.92rem}
+.chip.on{background:var(--vi);border-color:var(--vi)}.chip.bad.on{background:var(--pk);border-color:var(--pk)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}nav a{display:none}}
+.box{background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px}
+.box h4{color:var(--mu);font-weight:600;font-size:.9rem;margin-bottom:10px}
+pre{font-size:.95rem;line-height:1.9}
+pre span{display:block;padding:0 10px;border-radius:6px;border-left:3px solid transparent;white-space:pre;transition:background .25s}
+pre span.on{background:#35e0c924;border-color:var(--cy)}pre i{color:var(--pk);font-style:normal}
+#stack{display:flex;flex-direction:column-reverse;gap:6px;min-height:330px;border-bottom:4px solid var(--line);padding-bottom:8px}
+.fr{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-radius:10px;background:#1d1950;border:1px solid var(--line);font-size:.84rem;transition:background .3s,border-color .3s,opacity .3s}
+.fr.in{animation:drop .5s cubic-bezier(.2,1.5,.4,1)}.fr.out{animation:pop .3s forwards}
+@keyframes drop{from{transform:translateY(-80px) scale(.9);opacity:0}}@keyframes pop{to{transform:translateY(-40px) scale(.95);opacity:0}}
+.fr[data-st=run]{border-color:var(--cy);box-shadow:0 0 20px #35e0c955}.fr[data-st=wait]{opacity:.6}
+.fr[data-st=base]{border-color:var(--am);background:#3a2f12}.fr[data-st=ret]{border-color:var(--gr);background:#12361f}
+.fr span{color:var(--mu)}
+#stack.err .fr{border-color:var(--pk);background:#3b1230;animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#note{min-height:3.4em;font-size:1.1rem;margin:16px 0 8px}
+.ph{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ph span{padding:4px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mu);font-size:.85rem;transition:.25s}
+.ph .up.on{background:var(--vi);color:#fff;border-color:var(--vi)}.ph .base.on{background:var(--am);color:#000;border-color:var(--am)}.ph .down.on{background:var(--gr);color:#000;border-color:var(--gr)}
+.stats{display:flex;gap:24px;color:var(--mu);font-size:.9rem}.stats b{color:var(--cy);font-size:1.3rem}
+input[type=range]{accent-color:var(--vi)}input[type=text]{background:var(--ink);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:110px;font-family:inherit}
+#q{max-width:640px}.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 16px;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:12px;font:inherit;cursor:pointer}
+.opt:hover{border-color:var(--vi)}.opt.ok{background:#12361f;border-color:var(--gr)}.opt.no{background:#3b1230;border-color:var(--pk)}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 20px;text-align:center}
+.p.lead2{grid-column:1/-1;border-color:var(--am);padding:34px}
+.av{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.7rem;background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(from var(--a,0deg),var(--vi),var(--cy),var(--pk),var(--vi)) border-box;border:4px solid transparent;animation:spin 6s linear infinite}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes spin{to{--a:360deg}}
+.p small{color:var(--mu)}.p.lead2 small{color:var(--am)}.p h3{font-size:1.35rem}
+footer{text-align:center;color:var(--mu);padding:40px 5vw 60px;border-top:1px solid var(--line);font-size:.9rem}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav><b>Recursion · Topic 18</b><a href="#idea">The idea</a><a href="#sim">Simulator</a><a href="#quiz">Quiz</a><a href="#team">Team</a></nav>
+
+<section id="hero">
+<canvas id="tree" aria-label="A tree drawn by a recursive function"></canvas>
+<div class="hc">
+<span class="tag">Python · Topic 18 · Recursion Call-Stack Simulator</span>
+<h1>Recursion</h1>
+<p class="joke">A function that calls itself, until it can't.<br><code>def recursion(): return recursion()  # see: recursion</code></p>
+<a class="btn" href="#sim">Open the simulator</a> <button class="btn g" onclick="grow=0">Regrow the tree</button>
+</div>
+</section>
+
+<section id="idea">
+<h2>The tree you just watched is one function.</h2>
+<p class="lead">It draws a branch, then calls itself twice to draw two smaller branches. It stops when a branch gets too short. Every recursive function works this way.</p>
+<div class="rules">
+<div style="border-color:var(--am)"><h3>Base case</h3><p>The smallest problem, answered directly. This is where the calls stop.</p></div>
+<div style="border-color:var(--vi)"><h3>Recursive case</h3><p>The function calls itself on a smaller version of the problem and uses the result.</p></div>
+<div style="border-color:var(--cy)"><h3>Progress</h3><p>Each call must move closer to the base case. If not, the stack grows forever.</p></div>
+</div>
+</section>
+
+<section id="sim">
+<h2>Watch the call stack grow and unwind</h2>
+<p class="lead">Pick a function, set an input, then press Step or Play. Each call becomes a frame on the stack. Use Back to rewind.</p>
+<div class="sim">
+<div class="row" id="fns"></div>
+<div class="row" id="inp"></div>
+<div class="grid">
+<div>
+<div class="box"><h4>Python code</h4><pre id="code"></pre></div>
+<div class="ph"><span class="up">Winding up: calls pile up</span><span class="base">Base case</span><span class="down">Unwinding: values return</span></div>
+<div id="note"></div>
+<div class="stats"><div><b id="sd">0</b><br>stack depth</div><div><b id="sm">0</b><br>deepest</div><div><b id="sc">0</b><br>calls made</div></div>
+</div>
+<div class="box"><h4>Call stack (newest frame on top)</h4><div id="stack"></div></div>
+</div>
+<div class="row" style="margin:20px 0 0">
+<button class="btn g" id="bk">Back</button><button class="btn" id="st">Step</button><button class="btn" id="pl">Play</button><button class="btn g" id="rs">Reset</button>
+<label class="mu" style="color:var(--mu)">Speed <input type="range" id="sp" min="150" max="1400" value="700" style="direction:rtl"></label>
+<input type="range" id="sc2" min="0" max="1" value="0" style="flex:1;min-width:140px" aria-label="Progress">
+</div>
+</div>
+</section>
+
+<section id="quiz">
+<h2>Check what you learned</h2>
+<p class="lead">Four quick questions.</p>
+<div id="q"></div>
+</section>
+
+<section id="team">
+<h2>Our team</h2>
+<p class="lead">Topic 18, Recursion: built for the Python 25 Topics interactive explanations.</p>
+<div class="team">
+<div class="p lead2"><div class="av">VK</div><small>Team Leader</small><h3>Vikash Kumar Singh</h3></div>
+<div class="p"><div class="av">NK</div><small>Member</small><h3>Nitin Kumar</h3></div>
+<div class="p"><div class="av">SK</div><small>Member</small><h3>Sriyansh Kumar</h3></div>
+<div class="p"><div class="av">JY</div><small>Member</small><h3>Jitendra Kumar Yadav</h3></div>
+</div>
+</section>
+<footer>Recursion Call-Stack Simulator · Topic 18 · Plain HTML, CSS and JavaScript, no libraries.</footer>
+
+<script>
+/* ---------- Hero: a recursive tree ---------- */
+const cv=document.getElementById('tree'),cx=cv.getContext('2d'),MAXD=9,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W,H,t=0,mx=0,grow=still?MAXD+2:0;
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+addEventListener('mousemove',e=>mx=e.clientX/innerWidth-.5);
+function branch(x,y,len,a,d){
+  const k=Math.max(0,Math.min(1,grow-d));if(k<=0)return;
+  const L=len*k,x2=x+Math.sin(a)*L,y2=y-Math.cos(a)*L;
+  cx.strokeStyle=`hsl(${270-d*(150/MAXD)},85%,${55+d*2}%)`;cx.lineWidth=Math.max(1,(MAXD-d)*1.5);cx.lineCap='round';
+  cx.beginPath();cx.moveTo(x,y);cx.lineTo(x2,y2);cx.stroke();
+  if(d==MAXD){cx.fillStyle='#ff5d8f';cx.beginPath();cx.arc(x2,y2,2.2,0,7);cx.fill();return}
+  const s=Math.sin(t*.9+d*.7)*.05+mx*.18;
+  branch(x2,y2,len*.76,a-.42+s,d+1);branch(x2,y2,len*.76,a+.42+s,d+1);
+}
+function frame(){t+=.016;if(grow<MAXD+1.5)grow+=.025;cx.clearRect(0,0,W,H);
+  const bx=W>800?W*.72:W*.5;branch(bx,H-20,Math.min(H*.2,150),0,0);if(!still)requestAnimationFrame(frame)}
+frame();if(still)frame();
+
+/* ---------- Simulator engine: records every event of a recursive run ---------- */
+let ev,N;
+const E=(t,id,line,note,value)=>ev.push({t,id,line,note,value});
+function call(label,body){const id=++N;ev.push({t:'call',id,line:0,note:`Call ${label}. A new frame is pushed on the stack.`});return body(id)}
+const FN={
+ factorial:{code:['def factorial(n):','    if n == 0:','        return 1','    return n * factorial(n - 1)'],lab:'n',def:4,min:0,max:8,
+  run(n){const f=n=>call(`factorial(${n})`,id=>{E('check',id,1,`Is n == 0? ${n?'No, keep going.':'Yes, base case!'}`);
+   if(!n){E('base',id,2,'Base case: return 1. Recursion stops here.',1);return 1}
+   E('rec',id,3,`Need factorial(${n-1}) before multiplying. Pause and call it.`);const v=f(n-1),r=n*v;
+   E('ret',id,3,`${n} × ${v} = ${r}. Return ${r} to the caller.`,r);return r});return f(n)}},
+ fibonacci:{code:['def fib(n):','    if n <= 1:','        return n','    return fib(n - 1) + fib(n - 2)'],lab:'n',def:4,min:0,max:6,
+  run(n){const f=n=>call(`fib(${n})`,id=>{E('check',id,1,`Is n <= 1? ${n<2?'Yes, base case!':'No.'}`);
+   if(n<2){E('base',id,2,`Base case: return ${n}.`,n);return n}
+   E('rec',id,3,`Call fib(${n-1}) first, then fib(${n-2}).`);const a=f(n-1),b=f(n-2);
+   E('ret',id,3,`${a} + ${b} = ${a+b}. Return ${a+b}.`,a+b);return a+b});return f(n)}},
+ sum_to:{code:['def sum_to(n):','    if n == 0:','        return 0','    return n + sum_to(n - 1)'],lab:'n',def:5,min:0,max:10,
+  run(n){const f=n=>call(`sum_to(${n})`,id=>{E('check',id,1,`Is n == 0? ${n?'No.':'Yes, base case!'}`);
+   if(!n){E('base',id,2,'Base case: return 0.',0);return 0}
+   E('rec',id,3,`Need sum_to(${n-1}) first.`);const v=f(n-1);E('ret',id,3,`${n} + ${v} = ${n+v}. Return ${n+v}.`,n+v);return n+v});return f(n)}},
+ reverse:{code:['def reverse(s):','    if len(s) <= 1:','        return s','    return reverse(s[1:]) + s[0]'],lab:'text',def:'CODE',
+  run(s){const f=s=>call(`reverse("${s}")`,id=>{E('check',id,1,`Is len("${s}") <= 1? ${s.length<2?'Yes, base case!':'No.'}`);
+   if(s.length<2){E('base',id,2,`Base case: return "${s}".`,`"${s}"`);return s}
+   E('rec',id,3,`Reverse the rest, "${s.slice(1)}", first.`);const v=f(s.slice(1)),r=v+s[0];
+   E('ret',id,3,`"${v}" + "${s[0]}" = "${r}". Return it.`,`"${r}"`);return r});return f(s)}},
+ 'no base case':{bad:1,code:['def countdown(n):','    print(n)','    return countdown(n - 1)   # no base case!'],lab:'n',def:3,min:0,max:9,
+  run(n){const f=n=>call(`countdown(${n})`,id=>{if(N>10){E('err',id,2,'RecursionError: maximum recursion depth exceeded. With no base case the stack never stops growing.');return}
+   E('check',id,1,`print(${n}) runs.`);E('rec',id,2,`Calls countdown(${n-1}). Nothing ever tells it to stop...`);f(n-1)});f(n)}}
+};
+let cur='factorial',arg=4,i=-1,timer=null;
+const $=id=>document.getElementById(id);
+function build(){ev=[];N=0;FN[cur].run(arg);i=-1;$('sc2').max=ev.length;$('sc2').value=0;
+ $('code').innerHTML=FN[cur].code.map(l=>`<span>${l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\b(def|if|return|print)\b/g,'<i>$1</i>')}</span>`).join('');
+ $('stack').innerHTML='';stop();render()}
+function stateAt(k){const s=[];let pend=0,ph='',err=0,max=0,calls=0;
+ for(let j=0;j<=k;j++){const e=ev[j];
+  if(pend){const p=s.pop();if(s.length){const q=s[s.length-1];q.got=p.val;q.st='run'}pend=0}
+  if(e.t=='call'){s.forEach(x=>x.st='wait');s.push({id:e.id,label:e.note.slice(5,e.note.indexOf('.')),st:'run'});calls++;ph='up'}
+  else{const f=s[s.length-1];if(e.t=='base'||e.t=='ret'){f.st=e.t=='base'?'base':'ret';f.val=e.value;pend=1;ph=e.t=='base'?'base':'down'}
+   else if(e.t=='err')err=1;else{f.st='run';ph='up'}}
+  max=Math.max(max,s.length)}
+ return{s,ph,err,max,calls}}
+const txt={run:()=>'running',wait:x=>x.got!=null?`got ${x.got}, waiting`:'waiting for the call above',base:x=>`base case, returns ${x.val}`,ret:x=>`returns ${x.val}`};
+function render(){const S=stateAt(i),e=ev[i],st=$('stack');
+ const keep=new Set(S.s.map(x=>x.id));
+ [...st.children].forEach(c=>{if(!c.classList.contains('out')&&!keep.has(+c.dataset.id)){c.classList.add('out');setTimeout(()=>c.remove(),300)}});
+ S.s.forEach(x=>{let c=st.querySelector(`[data-id="${x.id}"]:not(.out)`);
+  if(!c){c=document.createElement('div');c.className='fr in mono';c.dataset.id=x.id;st.appendChild(c)}
+  c.dataset.st=x.st;c.innerHTML=`<b>${x.label}</b><span>${txt[x.st](x)}</span>`});
+ st.classList.toggle('err',!!S.err);
+ [...$('code').children].forEach((l,j)=>l.classList.toggle('on',!!e&&e.line==j));
+ ['up','base','down'].forEach(p=>document.querySelector('.ph .'+p).classList.toggle('on',S.ph==p));
+ const last=i==ev.length-1&&!S.err;
+ $('note').textContent=!e?'Press Step to make the first call.':last?e.note+' Finished: the answer is '+e.value+'.':e.note;
+ $('sd').textContent=S.s.length;$('sm').textContent=S.max;$('sc').textContent=S.calls;$('sc2').value=i+1;
+ if(i>=ev.length-1)stop()}
+function stop(){clearInterval(timer);timer=null;$('pl').textContent='Play'}
+function step(d){i=Math.max(-1,Math.min(ev.length-1,i+d));render()}
+$('st').onclick=()=>{stop();step(1)};$('bk').onclick=()=>{stop();step(-1)};$('rs').onclick=()=>{i=-1;stop();render()};
+$('sc2').oninput=e=>{stop();i=+e.target.value-1;render()};
+$('pl').onclick=()=>{if(timer)return stop();if(i>=ev.length-1)i=-1;$('pl').textContent='Pause';step(1);timer=setInterval(()=>step(1),+$('sp').value)};
+$('sp').onchange=()=>{if(timer){clearInterval(timer);timer=setInterval(()=>step(1),+$('sp').value)}};
+function ui(){$('fns').innerHTML=Object.keys(FN).map(k=>`<button class="chip ${FN[k].bad?'bad':''} ${k==cur?'on':''}" data-k="${k}">${k}</button>`).join('');
+ [...$('fns').children].forEach(b=>b.onclick=()=>{cur=b.dataset.k;arg=FN[cur].def;ui();build()});
+ const f=FN[cur];$('inp').innerHTML=f.lab=='text'?`<label>Text <input type="text" id="in" maxlength="7" value="${arg}"></label>`:
+  `<label>${f.lab} = <b id="iv">${arg}</b> <input type="range" id="in" min="${f.min}" max="${f.max}" value="${arg}"></label>`;
+ $('in').oninput=e=>{arg=f.lab=='text'?(e.target.value||'A'):+e.target.value;if($('iv'))$('iv').textContent=arg;build()}}
+ui();build();
+
+/* ---------- Quiz ---------- */
+const Q=[['What stops a recursive function?',['The base case','The return type','A for loop'],0],
+['How many calls does factorial(3) make in total, counting factorial(0)?',['3','4','6'],1],
+['Which error appears when there is no base case?',['SyntaxError','ZeroDivisionError','RecursionError'],2],
+['What happens to a frame when its function returns?',['It is popped off the stack','It stays forever','It is copied to the top'],0]];
+let qi=0,score=0;
+function showQ(){const q=$('q');if(qi>=Q.length){q.innerHTML=`<h3 style="font-size:1.6rem">You scored ${score} out of ${Q.length}</h3><p class="lead">${score==Q.length?'Perfect. You understand recursion.':'Run the simulator again and retry.'}</p><button class="btn" onclick="qi=0;score=0;showQ()">Try again</button>`;return}
+ const [t,o,a]=Q[qi];q.innerHTML=`<h3 style="margin-bottom:10px">${qi+1}. ${t}</h3>`+o.map((x,j)=>`<button class="opt" data-j="${j}">${x}</button>`).join('');
+ [...q.querySelectorAll('.opt')].forEach(b=>b.onclick=()=>{const j=+b.dataset.j;if(j==a)score++;
+  q.querySelectorAll('.opt').forEach((x,k)=>{x.disabled=true;x.classList.add(k==a?'ok':k==j?'no':'x')});setTimeout(()=>{qi++;showQ()},1100)})}
+showQ();
+</script>
+</body>
+</html>
